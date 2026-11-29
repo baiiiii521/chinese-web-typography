@@ -65,7 +65,7 @@ Copy the parts that are structural, not the parts that are proprietary:
 | Headline 600, body 400, weight 500 absent | Apple photography or product renders |
 | 17px body, 1.7+ leading in Chinese | Exact page copy |
 | Section rhythm by surface colour, full-bleed, radius 0 | The negative tracking — set `letter-spacing: 0` for Hanzi |
-| One shadow, only under product imagery | Gradients and decorative borders |
+| One shadow, only under product imagery | Gradients; borders on full-bleed sections (hairlines on utility cards are Apple's own pattern) |
 
 Two things a literal port gets wrong in Chinese: `-0.374px` tracking on Hanzi (set `0`),
 and 1.47 body leading for paragraphs (use 1.7+). Everything else matches the live site —
