@@ -1,5 +1,7 @@
 # Chinese Web Typography
 
+![Apple 风格中文落地页预览](preview.png)
+
 一个 Hermes Agent skill：把中文网页排版做到 Apple 中文官网那个水准——中英混排间距、标点宽度、断行与孤字、居中标题的视觉校正、以及一套来自 apple.com 的可用设计 token。
 
 附带一个**零依赖的排版检查/修复工具**和一个**可直接落地的 CSS 基线**。
