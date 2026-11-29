@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<!-- cjk-lint-disable — copy is unspaced on purpose so text-autospace has something to fix -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CJK typography probe</title>
+<link rel="stylesheet" href="cjk-web-typography.css">
+<style>
+  body { margin: 0; font-family: -apple-system, "PingFang SC", sans-serif; background:#fff; color:#1d1d1f; }
+  .wrap { width: 860px; margin: 40px auto; }
+  .box { border: 1px dashed #d2d2d7; margin: 0 0 28px; padding: 16px; }
+  .label { font: 12px/1.6 ui-monospace, monospace; color:#86868b; margin: 0 0 8px; }
+  h1 { font-size: 48px; margin: 0; }
+  h2 { font-size: 40px; margin: 0; }
+  p  { font-size: 17px; margin: 0; }
+  .noauto { text-autospace: no-autospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box">
+    <p class="label">A / plain center, trailing 。 — should read left of center</p>
+    <h2 id="hA" style="text-align:center">支付，由Apple支招。</h2>
+  </div>
+  <div class="box">
+    <p class="label">B / .cjk-center-nudge</p>
+    <h2 id="hB" class="cjk-center-nudge">支付，由Apple支招。</h2>
+  </div>
+  <div class="box">
+    <p class="label">C / .punct-hang span</p>
+    <h2 id="hC" class="cjk-center">支付，由Apple支招<span class="punct-hang">。</span></h2>
+  </div>
+  <div class="box">
+    <p class="label">D / text-autospace: normal (no manual spaces in markup)</p>
+    <p id="pAuto" style="text-autospace:normal">在iPhone上，数据存储围绕AVObject进行，每个AVObject包含key-value数据。</p>
+  </div>
+  <div class="box">
+    <p class="label">E / text-autospace: no-autospace (same markup)</p>
+    <p id="pNo" class="noauto">在iPhone上，数据存储围绕AVObject进行，每个AVObject包含key-value数据。</p>
+  </div>
+  <div class="box">
+    <p class="label">F / heading with 。 at end of a long balanced line</p>
+    <h2 id="hF" class="cjk-center">新面孔加入iPhone，全场折服<span class="punct-hang">。</span></h2>
+  </div>
+</div>
+</body>
+</html>
