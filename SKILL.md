@@ -1,7 +1,7 @@
 ---
 name: chinese-web-typography
 description: "Fix Chinese web typography: spacing, breaks, punctuation."
-version: 1.0.0
+version: 1.1.0
 author: Barry Bai (baiiiii521), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
@@ -13,7 +13,9 @@ metadata:
 
 # Chinese Web Typography
 
-Make Chinese pages read like Apple's: correct font stack, real gaps between Hanzi and Latin, punctuation that does not gape, line breaks that never orphan one character, and centered headlines that look centered. Ships a linter/fixer, a drop-in stylesheet, and the rules behind them. It does not translate copy and does not license fonts.
+Make Chinese pages read like Apple's: correct font stack, real gaps between Hanzi and Latin, punctuation that does not gape, line breaks that never orphan one character, and centered headlines that look centered. Ships a linter/fixer, a drop-in stylesheet, an optional Apple design-token layer, and the rules behind them. It does not translate copy and does not license fonts.
+
+Source: https://github.com/baiiiii521/chinese-web-typography (MIT).
 
 ## When to Use
 
