@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Typography linter tests
+        run: python3 scripts/test_audit_cjk.py
+
+      - name: Self-lint (docs and templates must pass their own rules)
+        run: python3 scripts/audit_cjk.py .
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Motion maths tests
+        run: node scripts/test_motion.mjs
