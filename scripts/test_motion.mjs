@@ -42,5 +42,10 @@ assert.ok(bouncy > 100.4 && bouncy < 103, `0.8 should overshoot ~1.5%, got ${bou
 const kicked = await run({ response: 0.4, dampingRatio: 1, velocity: 3000 });
 assert.ok(kicked > bouncy, `initial velocity must carry through, got ${kicked}`);
 
+ok('spring rejects a non-positive response', () => {
+  assert.throws(() => spring({ response: 0 }), RangeError);
+  assert.throws(() => spring({ response: -0.3 }), RangeError);
+});
+
 console.log(`  ok  springs: critical=${critical.toFixed(2)} bouncy=${bouncy.toFixed(2)} kicked=${kicked.toFixed(2)}`);
 console.log(`\n${pass + 3} passed`);

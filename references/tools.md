@@ -83,7 +83,7 @@ CSS.supports('hanging-punctuation', 'allow-end')
 
 ## References worth reading
 
-- W3C clreq — https://www.w3.org/International/clreq/ (6.3.3 中西混排, 6.1 禁则, 孤行)
+- W3C clreq — https://www.w3.org/International/clreq/（6.3.3 中西混排、6.1 禁则、孤行）
 - 中文文案排版指北 — https://github.com/sparanoid/chinese-copywriting-guidelines
 - 少数派 Apple 排版拆解 — https://sspai.com/post/115399
 - MDN `text-autospace` — https://developer.mozilla.org/en-US/docs/Web/CSS/text-autospace

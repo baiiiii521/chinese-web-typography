@@ -22,7 +22,9 @@
 }
 
 /* ---------- 1. Base ------------------------------------------------------ */
-:lang(zh) {
+/* Root only: every value below inherits, so child elements keep their own
+   font/line-height (code blocks, footer links, sub-nav titles). */
+:root:lang(zh) {
   font-family: var(--cjk-sans);
   line-height: var(--cjk-line-height);
   line-break: strict;              /* CJK kinsoku (禁则) */
@@ -32,6 +34,9 @@
   text-autospace: normal;          /* native CJK↔Latin spacing; Baseline 2025 */
   text-spacing-trim: space-first;  /* trims full-width punctuation; progressive */
 }
+
+/* Code must stay monospace even though the page is Chinese. */
+:lang(zh) :is(code, kbd, samp, pre) { font-family: var(--cjk-mono); }
 
 :lang(zh) h1, :lang(zh) h2, :lang(zh) h3,
 :lang(zh) h4, :lang(zh) h5, :lang(zh) h6 {

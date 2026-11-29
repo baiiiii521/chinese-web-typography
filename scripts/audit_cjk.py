@@ -31,7 +31,6 @@ CJK_RE = re.compile(f"[{CJK}]")
 DEFAULT_ALLOW = [
     "A股", "B股", "B超", "T恤", "U盘", "X光", "X光片", "C位", "K歌", "O型", "AB型",
     "pH值", "卡拉OK", "维生素C", "维生素D", "3D打印", "4K", "5G", "8K", "VR眼镜",
-    "APP", "PPT", "PDF", "Word文档",
 ]
 
 # Measure words / date parts that conventionally hug the preceding number.
@@ -84,11 +83,61 @@ class Issue:
 
 MASK_CHAR = "\u200b"  # zero-width space: keeps offsets, never matches [ \t] or CJK
 
+KNOWN_KINDS = {
+    "html": {".html", ".htm", ".xhtml", ".vue", ".svelte"},
+    "md": {".md", ".markdown", ".mdx"},
+    "txt": {".txt", ".text"},
+}
+
+
+def read_text(path: Path) -> str | None:
+    """Read as strict UTF-8, preserving line endings.
+
+    Returns None for non-UTF-8 files: decoding with errors="replace" and then
+    writing back would bake U+FFFD into the file (permanent data loss).
+    """
+    try:
+        with open(path, "r", encoding="utf-8", newline="") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        return None
+
+
+def write_text(path: Path, text: str) -> None:
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
 
 def mask_span(chars: list[str], start: int, end: int) -> None:
     for i in range(start, end):
         if chars[i] != "\n":
             chars[i] = MASK_CHAR
+
+
+URL_RE = re.compile(r"https?://\S+|www\.\S+|[^\s@]+@[^\s@]+\.[A-Za-z]{2,}")
+MD_FENCE_OPEN = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+MD_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+MD_AUTOLINK = re.compile(r"<https?://[^>\s]+>")
+
+
+def _mask_md_fences(text: str, chars: list[str]) -> None:
+    """Line-based fence masking: handles fences indented inside list items."""
+    fence = None
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        m = MD_FENCE_OPEN.match(line)
+        if fence is None:
+            if m:
+                fence = m.group(1)
+                mask_span(chars, offset, offset + len(line))
+        else:
+            mask_span(chars, offset, offset + len(line))
+            closer = re.compile(
+                rf"^[ \t]{{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*\r?\n?$"
+            )
+            if closer.match(line):
+                fence = None
+        offset += len(line)
 
 
 def masked_view(text: str, kind: str) -> str:
@@ -106,26 +155,30 @@ def masked_view(text: str, kind: str) -> str:
             end = text.find("\n---", 3)
             if end != -1:
                 mask_span(chars, 0, end + 4)
-        base = "".join(chars)
-        for m in MD_FENCE.finditer(base):
-            mask_span(chars, m.start(), m.end())
+        _mask_md_fences(text, chars)
         masked = "".join(chars)
         for m in MD_INLINE_CODE.finditer(masked):
             mask_span(chars, m.start(), m.end())
         masked = "".join(chars)
-        for m in MD_LINK_URL.finditer(masked):
-            mask_span(chars, m.start(), m.end())
+        for rx in (MD_LINK_URL, MD_HTML_COMMENT, MD_AUTOLINK, ANY_TAG):
+            for m in rx.finditer(masked):
+                mask_span(chars, m.start(), m.end())
+            masked = "".join(chars)
+    # URLs and emails are not prose: they must not trigger spacing rules,
+    # and they must not make a Chinese line look "English-dominant".
+    masked = "".join(chars)
+    for m in URL_RE.finditer(masked):
+        mask_span(chars, m.start(), m.end())
     return "".join(chars)
 
 
-def kind_of(path: Path) -> str | None:
+def kind_of(path: Path, includes: set[str] | None = None) -> str | None:
     s = path.suffix.lower()
-    if s in {".html", ".htm", ".xhtml", ".vue", ".svelte"}:
-        return "html"
-    if s in {".md", ".markdown", ".mdx"}:
-        return "md"
-    if s in {".txt", ".text"}:
-        return "txt"
+    for kind, exts in KNOWN_KINDS.items():
+        if s in exts:
+            return kind
+    if includes and s in includes:
+        return "txt"   # explicitly requested: treat unknown text formats as plain text
     return None
 
 
@@ -144,11 +197,11 @@ def make_issues(path: str, line_no: int, masked_line: str, original: str,
         out.append((Issue(path, line_no, start + 1, rule, message, ctx), (start, end, repl)))
 
     # ---- space: CJK <-> Latin letters -------------------------------------
+    spans = [(m.start(), m.end()) for tok in allow for m in re.finditer(re.escape(tok), masked_line)]
     for m in re.finditer(f"(?<=[{CJK}])(?=[A-Za-z])|(?<=[A-Za-z])(?=[{CJK}])", masked_line):
         pos = m.start()
-        window = original[max(0, pos - 8): pos + 8]
-        if any(tok in window for tok in allow):
-            continue
+        if any(s <= pos < e for s, e in spans):
+            continue  # inside or at the start of a fused term (A股), not a real boundary
         add(pos, pos, "space", "中英文之间缺少空格", " ")
 
     # ---- space: CJK <-> digits, skipping measure words ---------------------
@@ -162,7 +215,7 @@ def make_issues(path: str, line_no: int, masked_line: str, original: str,
                 continue  # 11月29日
             if numeral_unit_follows(original, pos):
                 continue  # 2026年 / 5000元: leave the whole token alone
-            if any(tok in original[max(0, pos - 8): pos + 8] for tok in allow):
+            if any(s < pos < e for s, e in spans):
                 continue
             add(pos, pos, "space", "中文与数字之间缺少空格", " ")
         for m in re.finditer(f"(?<=[0-9])(?=[{CJK}])", masked_line):
@@ -170,27 +223,48 @@ def make_issues(path: str, line_no: int, masked_line: str, original: str,
             if pos < len(original) and (original[pos] in MEASURE_CHARS
                                         or original[pos:pos + 2] in UNIT2):
                 continue  # 5000元 / 2026年 / 24小时
-            if any(tok in original[max(0, pos - 8): pos + 8] for tok in allow):
+            if any(s < pos < e for s, e in spans):
                 continue
             add(pos, pos, "space", "数字与中文之间缺少空格", " ")
 
     # ---- punct: half-width punctuation touching CJK ------------------------
     lctx = CJK + "，。；：！？、）】」』》"
     rctx = CJK + "，。；：！？、（【「『《"
-    for m in re.finditer(rf"(?<=[{lctx}])([,;:!?()])|([,;:!?()])(?=[{rctx}])", masked_line):
-        if english_ctx:
-            continue  # `(中文文案)` and `中文, English` are correct in an English sentence
-        ch = m.group(1) or m.group(2)
-        pos = m.start(1) if m.group(1) else m.start(2)
-        if ch in "()":
-            add(pos, pos + 1, "punct", "中文语境应使用全角括号", PUNCT_MAP[ch])
-            continue
-        # never touch decimals / times / ratios
-        prev_c = original[pos - 1] if pos > 0 else ""
-        next_c = original[pos + 1] if pos + 1 < len(original) else ""
-        if ch == ":" and prev_c.isdigit() and next_c.isdigit():
-            continue
-        add(pos, pos + 1, "punct", f"中文语境应使用全角「{PUNCT_MAP[ch]}」", PUNCT_MAP[ch])
+    if not english_ctx:
+        # Parentheses are converted as a pair: `中文(English)` must not become
+        # `中文（English)`. Nested pairs are matched with a stack.
+        stack: list[int] = []
+        pairs: list[tuple[int, int]] = []
+        for i, ch in enumerate(masked_line):
+            if ch == "(":
+                stack.append(i)
+            elif ch == ")" and stack:
+                pairs.append((stack.pop(), i))
+        pairs.extend((i, -1) for i in stack)          # unbalanced "("
+        for a, b in pairs:
+            if b == -1:
+                if a > 0 and masked_line[a - 1] and CJK_RE.match(masked_line[a - 1]):
+                    add(a, a + 1, "punct", "中文语境应使用全角括号", "（")
+                continue
+            left = masked_line[a - 1] if a > 0 else ""
+            right = masked_line[b + 1] if b + 1 < len(masked_line) else ""
+            if (left and CJK_RE.match(left)) or (right and CJK_RE.match(right)):
+                add(a, a + 1, "punct", "中文语境应使用全角括号", "（")
+                add(b, b + 1, "punct", "中文语境应使用全角括号", "）")
+
+        # Other marks: convert a whole run, then collapse identical duplicates.
+        for m in re.finditer(rf"(?<=[{lctx}])([,;:!?]+)|([,;:!?]+)(?=[{rctx}])", masked_line):
+            run = m.group(1) or m.group(2)
+            pos = m.start(1) if m.group(1) else m.start(2)
+            if run == ":":
+                prev_c = original[pos - 1] if pos > 0 else ""
+                next_c = original[pos + 1] if pos + 1 < len(original) else ""
+                if prev_c.isdigit() and next_c.isdigit():
+                    continue  # 10:30
+            converted = "".join(PUNCT_MAP[c] for c in run)
+            deduped = re.sub(r"([！？，；：])\1+", r"\1", converted)
+            add(pos, pos + len(run), "punct",
+                f"中文语境应使用全角「{deduped}」", deduped)
 
     # ---- space immediately before full-width punctuation ------------------
     if not english_ctx:
@@ -253,11 +327,15 @@ def disabled_lines(lines: list[str]) -> set[int]:
     return out
 
 
-def audit_file(path: Path, allow: list[str], level: str) -> tuple[list[Issue], list[tuple[int, int, int, str]]]:
-    kind = kind_of(path)
+def audit_file(path: Path, allow: list[str], level: str,
+               includes: set[str] | None = None) -> tuple[list[Issue], list[tuple[int, int, int, str]], bool]:
+    """Return (issues, edits, readable). readable=False for non-UTF-8 files."""
+    kind = kind_of(path, includes)
     if kind is None:
-        return [], []
-    text = path.read_text(encoding="utf-8", errors="replace")
+        return [], [], True
+    text = read_text(path)
+    if text is None:
+        return [], [], False
     masked = masked_view(text, kind)
     issues: list[Issue] = []
     edits: list[tuple[int, int, int, str]] = []  # line, start, end, repl
@@ -274,11 +352,14 @@ def audit_file(path: Path, allow: list[str], level: str) -> tuple[list[Issue], l
             issues.append(issue)
             if repl or e > s:
                 edits.append((line_no, s, e, repl))
-    return issues, edits
+    return issues, edits, True
 
 
 def apply_edits(path: Path, edits: list[tuple[int, int, int, str]]) -> None:
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+    text = read_text(path)
+    if text is None:          # never write back a file we could not decode
+        return
+    lines = text.splitlines(keepends=True)
     by_line: dict[int, list[tuple[int, int, str]]] = {}
     for line_no, s, e, repl in edits:
         by_line.setdefault(line_no, []).append((s, e, repl))
@@ -290,7 +371,7 @@ def apply_edits(path: Path, edits: list[tuple[int, int, int, str]]) -> None:
         for s, e, repl in sorted(items, key=lambda x: x[0], reverse=True):
             line = line[:s] + repl + line[e:]
         lines[idx] = line
-    path.write_text("".join(lines), encoding="utf-8")
+    write_text(path, "".join(lines))
 
 
 def collect(targets: list[str], includes: set[str], excludes: list[str]) -> list[Path]:
@@ -298,6 +379,10 @@ def collect(targets: list[str], includes: set[str], excludes: list[str]) -> list
     for t in targets:
         p = Path(t).expanduser()
         if p.is_file():
+            if p.suffix.lower() not in includes:
+                print(f"skip: {t} (unsupported type; add it with --include {p.suffix.lower()})",
+                      file=sys.stderr)
+                continue
             files.append(p)
             continue
         if not p.is_dir():
@@ -337,22 +422,31 @@ def main() -> int:
 
     all_issues: list[Issue] = []
     fixed_files = 0
+    skipped: list[Path] = []
     for f in files:
-        issues, edits = audit_file(f, allow, args.level)
+        issues, edits, readable = audit_file(f, allow, args.level, includes)
+        if not readable:
+            skipped.append(f)
+            continue
         if args.fix:
             passes = 0
             while edits and passes < 3:
                 apply_edits(f, edits)
                 passes += 1
-                issues, edits = audit_file(f, allow, args.level)
+                issues, edits, _ = audit_file(f, allow, args.level, includes)
             if passes:
                 fixed_files += 1
             all_issues.extend(issues)  # leftovers that need a human
         else:
             all_issues.extend(issues)
 
+    for f in skipped:
+        print(f"skip: {f} (not valid UTF-8 — convert it first, refusing to rewrite)",
+              file=sys.stderr)
+
     if args.json:
-        print(json.dumps({"files": len(files), "issues": [asdict(i) for i in all_issues],
+        print(json.dumps({"files": len(files), "skipped": [str(f) for f in skipped],
+                          "issues": [asdict(i) for i in all_issues],
                           "fixed_files": fixed_files}, ensure_ascii=False, indent=2))
     else:
         current = None
@@ -366,9 +460,11 @@ def main() -> int:
             counts[i.rule] = counts.get(i.rule, 0) + 1
         summary = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda x: -x[1])) or "clean"
         verb = f"fixed {fixed_files} file(s); " if args.fix else ""
-        print(f"\n{verb}{len(files)} file(s), {len(all_issues)} issue(s): {summary}")
+        skip_note = f", skipped {len(skipped)} non-UTF-8" if skipped else ""
+        print(f"\n{verb}{len(files)} file(s), {len(all_issues)} issue(s): {summary}{skip_note}")
 
-    if all_issues and not args.no_fail and not args.fix:
+    # A --fix run that leaves issues behind is not a pass: exit 1 so CI notices.
+    if all_issues and not args.no_fail:
         return 1
     return 0
 

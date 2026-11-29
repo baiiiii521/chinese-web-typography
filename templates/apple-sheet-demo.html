@@ -8,10 +8,11 @@
   :root { --ink:#1d1d1f; --parchment:#f5f5f7; --blue:#0071e3; }
   * { box-sizing: border-box; }
   body { margin:0; font-family:-apple-system,"SF Pro SC","PingFang SC",system-ui,sans-serif;
-         background:var(--parchment); color:var(--ink); height:100vh; overflow:hidden; }
-  .page { padding:48px 24px; text-align:center; transform-origin:50% 100%; will-change:transform; }
+         background:#000; color:var(--ink); height:100vh; overflow:hidden; }
+  .page { padding:48px 24px; text-align:center; transform-origin:50% 100%; will-change:transform;
+          background:var(--parchment); min-height:100vh; }
   .page h1 { margin:0 0 8px; font-size:32px; font-weight:600; letter-spacing:0; }
-  .page p { margin:0; color:#6e6e73; }
+  .page p { margin:0 auto; color:#6e6e73; max-width:20em; text-wrap:balance; }
   .btn { margin-top:24px; padding:11px 21px; border:0; border-radius:980px;
          background:var(--blue); color:#fff; font:inherit; font-size:17px; cursor:pointer; }
   .btn:active { transform:scale(.95); }
@@ -23,10 +24,12 @@
     display:flex; flex-direction:column;
   }
   @supports (corner-shape: squircle) { .sheet { corner-shape: squircle; } }
+  .sheet:focus { outline: none; }
+  .sheet[hidden] { display: none; }
   .grabber { width:36px; height:5px; border-radius:3px; background:#d2d2d7; margin:2px auto 20px; }
   .sheet h2 { margin:0 0 8px; font-size:22px; font-weight:600; }
-  .sheet p { margin:0; color:#6e6e73; line-height:1.5; }
-  .hint { margin-top:auto; font-size:12px; color:#86868b; }
+  .sheet p { margin:0; color:#6e6e73; font-size:17px; line-height:1.6; }
+  .sheet .hint { margin-top:auto; font-size:12px; line-height:1.5; color:#86868b; }
   @media (prefers-reduced-motion: reduce) { .sheet, .page { transition:none; } }
   @media (prefers-reduced-transparency: reduce) {
     .sheet { background:#fff; box-shadow:0 -1px 0 #d2d2d7; }
@@ -45,9 +48,9 @@
 </div>
 
 <div class="scrim" id="scrim"></div>
-<section class="sheet" id="sheet" aria-label="示例抽屉">
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
   <div class="grabber" aria-hidden="true"></div>
-  <h2>春季发布会</h2>
+  <h2 id="sheet-title">春季发布会</h2>
   <p>手指按下即响应，拖动 1:1 跟随，松手时接住速度并投影落点。</p>
   <p class="hint">拖动我，或快速下扔</p>
 </section>
@@ -64,6 +67,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const page = document.querySelector('.page');
 
 let y = 0;           // current translateY in px
+let grabY = 0;       // y captured on pointerdown, so an interrupted animation doesn't jump
 let anim = null;
 
 function paint(v) {
@@ -71,6 +75,7 @@ function paint(v) {
   const progress = Math.max(0, Math.min(1, v / H()));   // 0 = open, 1 = dismissed
   sheet.style.transform = `translateY(${v}px)`;
   scrim.style.opacity = String((1 - progress) * 0.28);
+  scrim.style.pointerEvents = progress > 0.02 ? 'auto' : 'none';
   // the page behind shrinks and rounds as the sheet takes over (iOS stack feel)
   page.style.transform = `scale(${1 - (1 - progress) * 0.06})`;
   page.style.borderRadius = `${(1 - progress) * 16}px`;
@@ -78,7 +83,11 @@ function paint(v) {
 
 function animateTo(target, velocity = 0, damping = 0.8) {
   anim?.stop();
-  if (reduce) { paint(target); return; }
+  if (reduce) {
+    paint(target);
+    if (target >= H() - 1) sheet.hidden = true;
+    return;
+  }
   anim = spring({
     from: y, to: target, velocity,
     response: 0.32, dampingRatio: damping,
@@ -88,16 +97,22 @@ function animateTo(target, velocity = 0, damping = 0.8) {
 }
 
 function closeSheet() { animateTo(H(), 900, 1); }
-function openSheet() { sheet.hidden = false; paint(H()); animateTo(0, 0, 1); }
+function openSheet() { sheet.hidden = false; paint(H()); animateTo(0, 0, 1); sheet.focus({ preventScroll: true }); }
 
 openBtn.addEventListener('click', openSheet);
+scrim.addEventListener('click', closeSheet);
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !sheet.hidden) closeSheet();
+});
 
 trackDrag(sheet, {
   axis: 'y',
   onMove(delta) {
     anim?.stop();
-    // only resist downward; upward drag is free so you can pull it back
-    paint(delta > 0 ? rubberband(delta, H()) : delta);
+    const raw = grabY + delta;
+    // Down is "closing": it must track the finger 1:1. Up runs past the top edge,
+    // so that is where the rubber-band belongs.
+    paint(raw < 0 ? -rubberband(-raw, H()) : raw);
   },
   onEnd({ velocity }) {
     // decide from where the gesture was GOING, not where it stopped
@@ -106,6 +121,11 @@ trackDrag(sheet, {
     animateTo(dismiss ? H() : 0, velocity, dismiss ? 1 : 0.8);
   },
 });
+
+sheet.addEventListener('pointerdown', () => {
+  grabY = y;                 // baseline for the next drag
+  anim?.stop();              // grab mid-flight: freeze where it is
+}, { passive: true });
 
 paint(0);
 </script>

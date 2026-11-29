@@ -35,8 +35,9 @@ export function rubberband(overshoot, dimension, constant = 0.55) {
  */
 export function spring({
   from = 0, to = 0, velocity = 0, response = 0.4, dampingRatio = 1,
-  onUpdate, onRest, precision = 0.5,
+  onUpdate, onRest, restDelta = 0.5, restSpeed = 10,
 } = {}) {
+  if (!(response > 0)) throw new RangeError('spring: response must be > 0');
   const omega = (2 * Math.PI) / response;   // mass is always 1
   const stiffness = omega * omega;
   const damping = 2 * dampingRatio * omega;
@@ -66,7 +67,9 @@ export function spring({
       acc -= STEP;
     }
     onUpdate?.(x, v);
-    if (Math.abs(v) < precision && Math.abs(x - target) < precision) {
+    // px for distance, px/s for speed: one shared threshold would keep the
+    // animation running long after it is visually at rest.
+    if (Math.abs(v) < restSpeed && Math.abs(x - target) < restDelta) {
       running = false;
       onUpdate?.(target, 0);
       onRest?.();
@@ -110,15 +113,20 @@ export function trackDrag(el, { axis = 'y', onMove, onEnd, canStart } = {}) {
   let start = 0;
   let grab = 0;
   let active = false;
+  let activeId = null;
   let lastDelta = 0;
+  let lastPos = 0;
   const history = [];   // {t, pos}
 
   const posOf = (e) => (axis === 'y' ? e.clientY : e.clientX);
 
   const down = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;   // left button / touch only
     if (canStart && !canStart(e)) return;
     active = true;
+    activeId = e.pointerId;
     start = posOf(e);
+    lastPos = start;
     const rect = el.getBoundingClientRect();
     // distance from the element's top/left to the grab point: keeps the element
     // glued where the user grabbed it instead of snapping to its centre
@@ -131,8 +139,9 @@ export function trackDrag(el, { axis = 'y', onMove, onEnd, canStart } = {}) {
   };
 
   const move = (e) => {
-    if (!active) return;
+    if (!active || e.pointerId !== activeId) return;        // ignore a second finger
     const p = posOf(e);
+    lastPos = p;
     lastDelta = p - start;
     history.push({ t: performance.now(), pos: p });
     if (history.length > 6) history.shift();
@@ -146,10 +155,14 @@ export function trackDrag(el, { axis = 'y', onMove, onEnd, canStart } = {}) {
     return dt > 0 ? (b.pos - a.pos) / dt : 0;
   };
 
-  const up = () => {
-    if (!active) return;
+  const up = (e) => {
+    if (!active || (e.pointerId !== undefined && e.pointerId !== activeId)) return;
     active = false;
+    activeId = null;
     el.style.cursor = '';
+    // Freeze the velocity at release: if the finger stopped moving 0.5s before
+    // lifting, the last sample must not report the old flick.
+    history.push({ t: performance.now(), pos: lastPos });
     onEnd?.({ offset: lastDelta, grab, velocity: velocity() });
   };
 
@@ -159,6 +172,7 @@ export function trackDrag(el, { axis = 'y', onMove, onEnd, canStart } = {}) {
   window.addEventListener('pointercancel', up);
 
   return () => {
+    el.style.cursor = '';
     el.removeEventListener('pointerdown', down);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);

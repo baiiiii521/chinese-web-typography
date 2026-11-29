@@ -5,7 +5,7 @@
 [![CI](https://github.com/baiiiii521/chinese-web-typography/actions/workflows/ci.yml/badge.svg)](https://github.com/baiiiii521/chinese-web-typography/actions/workflows/ci.yml)
 ![version](https://img.shields.io/badge/version-1.2.0-0071e3)
 ![license](https://img.shields.io/badge/license-MIT-1d1d1f)
-![tests](https://img.shields.io/badge/tests-18%20passing-34c759)
+![tests](https://img.shields.io/badge/tests-27%20passing-34c759)
 ![verified](https://img.shields.io/badge/verified-Chrome%20142%20%C2%B7%20apple.com.cn-1d1d1f)
 
 ![Apple 风格中文落地页](preview.png)
@@ -38,7 +38,7 @@
 | # | 层 | 症状 | 处理 |
 |---|---|---|---|
 | 1 | 字体 | 西文比汉字看起来大／小 | 用自带西文设计的 CJK 字族（Source Han / Noto CJK），或 Apple 字体栈 |
-| 2 | 行高节奏 | 文字挤成一堵墙 | 正文 1.7–1.75，标题 1.1–1.25，行长 34–40 字 |
+| 2 | 行高节奏 | 文字挤成一堵墙 | 正文 1.7–1.75，展示标题 1.08–1.15，正文内小标题 1.3–1.4，行长 34–40 字 |
 | 3 | 中西间距 | `中文English` 粘在一起 | 文案里加空格 + `text-autospace` 兜底 |
 | 4 | 标点 | 全角标点漏大缝，半角标点像外文 | `text-spacing-trim`；slogan 可用 `halt` |
 | 5 | 断行 | 末行只剩一个字；产品名被拆开 | `text-wrap: pretty`、`.cjk-nowrap`、响应式 `<br>` |
@@ -54,9 +54,9 @@
 - **安全自动修复**：只做复制层的可逆修改，幂等，最多迭代 3 轮收敛。
 - **可解释的规则**：每条规则都有实测依据，不靠"我觉得"。
 - **CSS 基线可直接拖进项目**：字体、行高、自动间距、断行保护、视觉居中，一个文件。
-- **Apple token 层**：颜色、字阶、间距、圆角、阴影、组件，全部对齐 apple.com.cn 现场实测值。
+- **Apple token 层**：颜色、字阶、间距、圆角、阴影、组件；关键数值对齐 apple.com.cn 现场实测，其余沿用上游 DESIGN.md 分析。
 - **动效物理**：动量投影、Apple 参数弹簧、橡皮筋边界、1:1 拖动，约 150 行、无依赖。
-- **可验证**：18 条自动化测试 + CI，所有关键数字都有测量记录。
+- **可验证**：27 条自动化测试 + CI，所有关键数字都有测量记录。
 
 ---
 
@@ -163,7 +163,9 @@ index.html
 --no-fail       即使有问题也返回 0
 ```
 
-退出码：`0` 干净 · `1` 发现问题（`--fix` 或 `--no-fail` 时除外）· `2` 参数或路径错误。
+退出码：`0` 干净 · `1` 发现问题（含 `--fix` 跑完仍有残留，避免"假通过"）· `2` 参数或路径错误。
+
+非 UTF-8 文件（GBK 等）会被**跳过并警告**，不会写回——用 `errors="replace"` 解码再保存会把 `�` 永久写进文件。
 
 ### 数字规则为什么默认不查
 
@@ -243,6 +245,8 @@ Apple 的写法是 `2026 年`、`5000 元`；本工具刻意不强制，因为�
 | 按钮 | 17px / 400 / 11×21 / 44px 高 / 980px 圆角 | 胶囊 CTA |
 | 导航 | 48px，`rgba(251,251,253,.8)` + `blur(20px)` | 全局导航 |
 
+来源：以上为 apple.com.cn 2026-11-29 现场实测。深色 tile 色值（`#272729` 等）与部分圆角沿用上游 [DESIGN.md](references/apple-DESIGN-source.md) 的分析，未逐项实测；表格里不带引号的值都可复现。
+
 **中文必须改的五处**（模板已处理）：
 
 1. 负字距归零 — `-0.374px` 会把汉字挤进彼此的格子
@@ -266,11 +270,19 @@ Apple 的写法是 `2026 年`、`5000 元`；本工具刻意不强制，因为�
 ```js
 import { spring, trackDrag, rubberband, project } from './apple-motion.js';
 
-// 1:1 拖动 + 松手速度交接
+const sheet = document.querySelector('.sheet');
+const H = () => sheet.getBoundingClientRect().height;
+let y = 0;
+let grabY = 0;
+
+const paint = (v) => { y = v; sheet.style.transform = `translateY(${v}px)`; };
+
 trackDrag(sheet, {
   axis: 'y',
   onMove(delta) {
-    sheet.style.transform = `translateY(${delta > 0 ? rubberband(delta, H()) : delta}px)`;
+    const raw = grabY + delta;
+    // 下拖 = 关闭方向，必须 1:1 跟手；上拖越过顶边才需要阻尼
+    paint(raw < 0 ? -rubberband(-raw, H()) : raw);
   },
   onEnd({ velocity }) {
     // 用投影落点决定去留，而不是松手位置
@@ -278,10 +290,13 @@ trackDrag(sheet, {
     spring({
       from: y, to: dismiss ? H() : 0, velocity,
       response: 0.32, dampingRatio: dismiss ? 1 : 0.8,
-      onUpdate: (v) => { sheet.style.transform = `translateY(${v}px)`; },
+      onUpdate: paint,
     });
   },
 });
+
+// 打断动画时以当前值为基准，避免跳回顶部
+sheet.addEventListener('pointerdown', () => { grabY = y; }, { passive: true });
 ```
 
 ### API
@@ -357,8 +372,8 @@ Chrome 142 / macOS 27 / PingFang SC，2026-11-29：
 | 0.3 阻尼比超调 36.36% | 同上（理论值 37.2%） |
 
 ```bash
-python3 scripts/test_audit_cjk.py   # 13 passed
-node scripts/test_motion.mjs        # 5 passed
+python3 scripts/test_audit_cjk.py   # 21 passed
+node scripts/test_motion.mjs        # 6 passed
 ```
 
 ---
@@ -400,6 +415,9 @@ Chrome 里不能。实测孤立行末 `。` 宽度不变（176px），它只合�
 
 **Q：中文正文到底 1.5 还是 1.75？**
 短句营销文案 1.4–1.5 可以（Apple 用 1.37）；连续阅读的正文用 1.7–1.75。低于 1.5 的多行中文会明显发闷。
+
+**Q：为什么 `<strong>iPhone</strong>` 这种没被检查出来？**
+行内标签会被屏蔽成占位符，`在` 和 `iPhone` 不再相邻，边界检测不到。这是已知盲区：改文案或改结构，不要用运行时脚本补空格。
 
 **Q：这个 skill 会改我的字体文件吗？**
 不会，也不包含任何 Apple 字体。它只输出 CSS 与文本修改。

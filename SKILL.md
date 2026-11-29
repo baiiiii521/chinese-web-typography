@@ -34,7 +34,7 @@ Highest visual payoff first. Fixing #5 before #1 wastes effort.
 | # | Layer | Symptom | Lever |
 |---|---|---|---|
 | 1 | 字体 font | Latin looks bigger than Hanzi, or vice versa | Use a CJK family whose Latin is already scaled (Source Han/Noto CJK), or Apple's stack |
-| 2 | 行高 rhythm | Text reads like a wall; lines collide | body 1.7–1.8, headings 1.3–1.45, measure 34–40 Hanzi |
+| 2 | 行高 rhythm | Text reads like a wall; lines collide | body 1.7–1.75; display heads 1.08–1.15; in-prose h3 1.3–1.4; measure 34–40 Hanzi |
 | 3 | 中西间距 | `中文English` glued together | manual spaces in copy + `text-autospace: normal` as safety net |
 | 4 | 标点 punctuation | Full-width marks leave big holes; half-width marks look foreign | `text-spacing-trim`, opt-in `halt` for slogans |
 | 5 | 断行 breaking | One-character last line; “iPhone 18 Pro Max” split | `text-wrap: pretty`, `.cjk-nowrap`, responsive `<br>` |
@@ -61,7 +61,7 @@ Copy the parts that are structural, not the parts that are proprietary:
 
 | Copy | Do not copy |
 |---|---|
-| One accent blue `#0066cc` for every interactive element | SF Pro / SF Pro SC font files (not redistributable) |
+| One accent family: links `#0066cc`, button fills `#0071e3` | SF Pro / SF Pro SC font files (not redistributable) |
 | Headline 600, body 400, weight 500 absent | Apple photography or product renders |
 | 17px body, 1.7+ leading in Chinese | Exact page copy |
 | Section rhythm by surface colour, full-bleed, radius 0 | The negative tracking — set `letter-spacing: 0` for Hanzi |
@@ -126,6 +126,8 @@ Suppress intentional examples with `<!-- cjk-lint-disable -->` … `<!-- cjk-lin
 | 专有名词大小写 | GitHub、iOS | github、IOS |
 <!-- cjk-lint-enable -->
 
+The 数字/单位 rows are **not** enforced by `audit_cjk.py` at its default level: that is exactly where a linter produces the most false positives. Fix them by hand, or opt into `--level strict` (which still leaves `2026年`-style tokens alone).
+
 Exceptions that must NOT be spaced: percentages and degrees (`15%`, `90°`), lexicalised compounds (`A股`, `T恤`, `U盘`, `X光`, `卡拉OK`), and official product forms (`豆瓣FM`). Extend the list with `--allow 微信App`.
 
 ## Pitfalls (Measured, Not Guessed)
@@ -139,6 +141,8 @@ Exceptions that must NOT be spaced: percentages and degrees (`15%`, `90°`), lex
 7. **`letter-spacing` on Hanzi breaks the em grid.** Keep it at `0`; if a headline feels tight use 0.02em at most.
 8. **A `.punct-hang` span only fixes the line that ends with it.** That is fine — CJK kinsoku keeps the mark attached to its preceding character — but do not put it mid-sentence.
 9. **`text-align: justify` plus long Latin tokens creates rivers.** Pair it with `overflow-wrap: break-word`, or use `.cjk-prose--ragged`.
+10. **Inline tags hide the boundary.** `<p>在<strong>iPhone</strong>上</p>` is not flagged: the tag is masked, so 在 and iPhone are no longer adjacent. Changing the markup or the copy is the fix; do not add a runtime spacer to compensate.
+11. **Non-UTF-8 files are skipped, never rewritten.** `--fix` on a GBK file prints a warning and leaves the bytes untouched — decoding with `errors="replace"` would bake U+FFFD into the file.
 
 ## Verification
 
@@ -150,7 +154,7 @@ Exceptions that must NOT be spaced: percentages and degrees (`15%`, `90°`), lex
 ## Files
 
 - `scripts/audit_cjk.py` — linter/fixer (stdlib only, masks `<script>/<style>/<pre>/<code>` and Markdown fences).
-- `scripts/test_audit_cjk.py` — regression suite, `python3 scripts/test_audit_cjk.py` (13 cases).
+- `scripts/test_audit_cjk.py` — regression suite, `python3 scripts/test_audit_cjk.py` (21 cases).
 - `templates/cjk-web-typography.css` — drop-in baseline, commented per layer.
 - `templates/demo.html` — visual probe for the centering and spacing fixes.
 - `templates/apple-style.css` — Apple web token layer (colour, type ramp, nav, tiles, pill CTAs, cards, footer) with `:lang(zh)` overrides.

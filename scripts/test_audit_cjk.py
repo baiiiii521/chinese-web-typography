@@ -15,7 +15,7 @@ def run(text: str, name: str = "t.md", level: str = "relaxed") -> list[A.Issue]:
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / name
         p.write_text(text, encoding="utf-8")
-        issues, _ = A.audit_file(p, ALLOW, level)
+        issues, _, _ = A.audit_file(p, ALLOW, level)
         return issues
 
 
@@ -24,7 +24,7 @@ def fix(text: str, name: str = "t.md", level: str = "relaxed") -> str:
         p = Path(d) / name
         p.write_text(text, encoding="utf-8")
         for _ in range(3):
-            issues, edits = A.audit_file(p, ALLOW, level)
+            issues, edits, _ = A.audit_file(p, ALLOW, level)
             if not edits:
                 break
             A.apply_edits(p, edits)
@@ -83,6 +83,52 @@ class TestRules(unittest.TestCase):
         once = fix(src)
         self.assertEqual(fix(once), once)
         self.assertEqual(run(once), [])
+
+    def test_fix_preserves_crlf_and_bom(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "t.html"
+            p.write_bytes("\ufeff中文English混排\r\n第二行Test\r\n".encode("utf-8"))
+            for _ in range(3):
+                _, edits, _ = A.audit_file(p, ALLOW, "relaxed")
+                if not edits:
+                    break
+                A.apply_edits(p, edits)
+            raw = p.read_bytes()
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "BOM dropped")
+            self.assertIn(b"\r\n", raw, "CRLF rewritten")
+            self.assertNotIn(b"\n", raw.replace(b"\r\n", b""), "mixed line endings")
+
+    def test_non_utf8_file_is_skipped_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "gbk.txt"
+            original = "中文English".encode("gbk")
+            p.write_bytes(original)
+            issues, edits, readable = A.audit_file(p, ALLOW, "relaxed")
+            self.assertFalse(readable)
+            self.assertEqual(edits, [])
+            self.assertEqual(p.read_bytes(), original, "non-UTF-8 file was rewritten")
+
+    def test_indented_fence_is_masked(self):
+        md = "1. 步骤\n   ```bash\n   echo 中文abc\n   ```\n"
+        self.assertEqual(run(md), [])
+
+    def test_bracket_pair_converted_both_sides(self):
+        self.assertEqual(fix("中文(English)混排"), "中文（English）混排")
+        self.assertEqual(fix("(English)中文"), "（English）中文")
+
+    def test_punct_run_collapses_in_one_pass(self):
+        self.assertEqual(fix("测试!!!!"), "测试！")
+
+    def test_allowlist_does_not_swallow_neighbour(self):
+        issues = run("买了PDF阅读器和iPad")
+        self.assertTrue(any(i.col == 10 for i in issues), "和|iPad boundary was skipped")
+
+    def test_url_does_not_make_line_english(self):
+        self.assertEqual(fix("请访问 https://example.com/a/b 了解详情,谢谢"),
+                         "请访问 https://example.com/a/b 了解详情，谢谢")
+
+    def test_markdown_html_tag_is_masked(self):
+        self.assertEqual(run('<span title="中文,说明">内容</span>'), [])
 
 
 if __name__ == "__main__":
