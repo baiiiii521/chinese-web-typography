@@ -9,6 +9,7 @@
 | Space a live page or UGC at render time | [pangu.js](https://github.com/vinta/pangu.js) | `spaceText`/`spaceNode`/`autoSpacePage` |
 | Full CJK typesetting framework (ruby, 直排, 着重号) | [Han.css](https://github.com/ethantw/Han) | Sass + JS, heavyweight, opinionated |
 | Authoritative rules | [W3C clreq](https://www.w3.org/International/clreq/) | 中文排版需求, cite it in reviews |
+| Gesture physics, materials, size-aware type | [emilkowalski/skills](https://github.com/emilkowalski/skills/tree/main/skills/apple-design) (MIT, ★61k) | WWDC fluid-interface rules, condensed in `references/apple-motion.md` |
 
 ### AutoCorrect (recommended for content repos)
 

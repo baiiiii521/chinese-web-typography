@@ -99,9 +99,11 @@ This is where a literal copy of the Latin system breaks. Five adjustments:
 1. **Negative tracking must not touch Hanzi.** `-0.374px` on Chinese pulls glyphs into
    each other and destroys the em grid. Set `letter-spacing: 0` under `:lang(zh)`; keep
    negative tracking only for Latin-led display lines.
-2. **Display line-height goes up.** 1.07 is tuned for short Latin caps; Chinese at 56px
-   needs **1.15–1.2**, and tile heads at 40px need **1.2–1.25**. Body stays 1.7–1.75
-   (Apple's 1.47 is Latin-only; Chinese at 1.47 reads as a wall).
+2. **Leading: match the measurement, don't guess.** Apple CN ships **48px / 52px = 1.083**
+   for Chinese tile headlines (measured 2026-11-29), not a loosened 1.15. Keep 1.08 for
+   1–2 line heads; go to 1.15+ only for 3+ lines, where the tight leading starts to crowd.
+   Subheads run **19px / 26px = 1.37**. For long-form paragraphs use 1.7–1.75 — Apple's
+   1.47 is tuned for one-line marketing copy, not for reading.
 3. **Font stack swaps, not shrinks.** `SF Pro Display/Text` → `SF Pro SC` (Apple's own
    CN webfont, not redistributable) → `PingFang SC` → `Source Han Sans SC / Noto Sans CJK SC`
    → `Microsoft YaHei`. Off-Apple platforms, **Inter** is the closest open substitute
@@ -109,9 +111,9 @@ This is where a literal copy of the Latin system breaks. Five adjustments:
    0.03 to compensate for its taller x-height *(source's suggestion, not verified here)*.
 4. **17px body still works** for Chinese — but only with 1.7+ leading. At 15–16px, Chinese
    body needs 1.8. Never go below 14px for Chinese body copy.
-5. **Button labels get shorter, padding gets wider.** Two to four Hanzi fit a pill; the
-   11×22 padding becomes roughly **12×24** so the pill does not look cramped, and the
-   label stays 17px (Chinese at 14px in a pill reads as fine print).
+5. **Buttons do not need extra padding for Chinese.** Measured on apple.com.cn: `11px 21px`,
+   17px label, 44px tall, radius 980px — same box for Chinese and Latin labels. (An earlier
+   draft of this skill widened it to 12×24; the live site does not.)
 
 Also: Apple CN's own headline style is weight 600, centred, with a full-width period —
 which is exactly the optical-centering case handled by `punct-hang` / `.cjk-center-nudge`

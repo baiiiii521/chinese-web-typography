@@ -68,8 +68,11 @@ scripts/audit_cjk.py             检查/修复（纯标准库，自动跳过 <sc
 scripts/test_audit_cjk.py        13 条回归测试
 templates/cjk-web-typography.css 中文排版基线（字体/行高/自动间距/断行/视觉居中）
 templates/apple-style.css        Apple 网页 token 层 + 组件（含 :lang(zh) 修正）
+templates/apple-motion.js        动效数学：动量投影、弹簧、橡皮筋、1:1 拖动（零依赖）
+templates/apple-sheet-demo.html  可拖拽抽屉示例（下扔关闭、上扔回弹、背景缩放）
 templates/apple-landing.html     Apple 风格中文落地页参考实现
 templates/demo.html              排版探针页
+references/apple-motion.md       材质、尺寸感应字距、手势物理、无障碍
 references/apple-design-system.md Apple token 表、中文落地五处修正、不可复制清单
 references/apple-DESIGN-source.md  Apple DESIGN.md 原文（MIT，逐字存档）
 references/css-recipes.md        每个排版模式的代码与实测数字
@@ -90,8 +93,11 @@ Chrome 142 / PingFang SC / macOS：
 | `hanging-punctuation` 只有 Safari 支持 | Chrome `CSS.supports` → false |
 | 标题居中补偿把偏差从 13px 降到 2px | 截图逐像素测墨迹中心 |
 | `text-wrap: pretty` 对中文孤字只是缓解 | 480px 宽下末行 2 字 → 3 字 |
+| Apple CN 标题 48px / 行高 52px = 1.083 | 现场量 apple.com.cn（2026-11-29） |
+| 按钮 11×21、44px 高、填充 `#0071e3` | 同上；文字链接才是 `#0066cc` |
+| 弹簧阻尼比 0.8 超调 1.41% | `node scripts/test_motion.mjs` |
 
-回归测试：`python3 scripts/test_audit_cjk.py` → 13 passed。
+回归测试：`python3 scripts/test_audit_cjk.py` → 13 passed；`node scripts/test_motion.mjs` → 5 passed。
 
 ## Apple 层的边界
 
@@ -109,6 +115,7 @@ Chrome 142 / PingFang SC / macOS：
 
 - [`VoltAgent/awesome-design-md`](https://github.com/VoltAgent/awesome-design-md)（MIT，★129k）— Apple DESIGN.md token 与规则来源
 - [中文文案排版指北](https://github.com/sparanoid/chinese-copywriting-guidelines)（CC BY 4.0）— 空格/标点/名词规则
+- [`emilkowalski/skills`](https://github.com/emilkowalski/skills/tree/main/skills/apple-design)（MIT，★61k）— 动效物理、材质、尺寸感应字距、八条设计原则
 - [W3C clreq 中文排版需求](https://www.w3.org/International/clreq/)
 - [少数派：从苹果官网看排版设计](https://sspai.com/post/115399) — 案例拆解
 - `codedgar/Puppertino`、`sakofchit/system.css`、`rsms/inter` — 交叉参考

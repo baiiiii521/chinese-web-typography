@@ -1,7 +1,7 @@
 ---
 name: chinese-web-typography
 description: "Fix Chinese web typography: spacing, breaks, punctuation."
-version: 1.1.0
+version: 1.2.0
 author: Barry Bai (baiiiii521), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
@@ -67,10 +67,25 @@ Copy the parts that are structural, not the parts that are proprietary:
 | Section rhythm by surface colour, full-bleed, radius 0 | The negative tracking — set `letter-spacing: 0` for Hanzi |
 | One shadow, only under product imagery | Gradients and decorative borders |
 
-Four things a literal port gets wrong in Chinese: `-0.374px` tracking on Hanzi,
-1.07 display leading, 1.47 body leading, and 17px pill labels at 11×22 padding.
-The template already applies the fixes (`line-height: 1.16` display, `1.75` body,
-`0` tracking, `12×24` padding) under `:lang(zh)`.
+Two things a literal port gets wrong in Chinese: `-0.374px` tracking on Hanzi (set `0`),
+and 1.47 body leading for paragraphs (use 1.7+). Everything else matches the live site —
+Apple CN ships 48px/52px = **1.083** for Chinese tile heads and **11×21** pill padding,
+both verified against apple.com.cn on 2026-11-29.
+
+### Motion & materials
+
+`templates/apple-motion.js` implements the gesture maths from
+[`emilkowalski/skills`](https://github.com/emilkowalski/skills/tree/main/skills/apple-design)
+(MIT, ★61k) — Apple's WWDC *Designing Fluid Interfaces* translated to the web:
+momentum projection, springs in Apple's damping/response vocabulary, rubber-banding, and
+1:1 pointer drag with velocity handoff. `references/apple-motion.md` holds the rules;
+`templates/apple-sheet-demo.html` is a working sheet.
+
+Rules that survive on a static page: translucent chrome with content scrolling under it,
+`prefers-reduced-motion` **and** `prefers-reduced-transparency` and `prefers-contrast`,
+press feedback on pointer-down, size-aware tracking. Rules that need a gesture: springs,
+projection, rubber-band, interruptibility. Do not bolt a drag onto a marketing page to
+"add Apple feel" — it reads as a demo, not a product.
 
 Then run the checklist at the end of `references/apple-design-system.md` — one accent,
 no UI shadows, pills only on actions, `scale(.95)` on press.
@@ -140,6 +155,10 @@ Exceptions that must NOT be spaced: percentages and degrees (`15%`, `90°`), lex
 - `templates/demo.html` — visual probe for the centering and spacing fixes.
 - `templates/apple-style.css` — Apple web token layer (colour, type ramp, nav, tiles, pill CTAs, cards, footer) with `:lang(zh)` overrides.
 - `templates/apple-landing.html` — reference landing page built on it; verified at 1440 and 390 px.
+- `templates/apple-motion.js` — momentum projection, springs (damping/response), rubber-band, 1:1 drag with velocity handoff. Zero deps.
+- `templates/apple-sheet-demo.html` — working draggable sheet (drag, flick-to-dismiss, re-open, scale-back).
+- `references/apple-motion.md` — materials, size-aware type, gesture physics, reduced-motion rules.
+- `scripts/test_motion.mjs` — 5 maths assertions, `node scripts/test_motion.mjs`.
 - `references/apple-design-system.md` — token tables, the five Chinese adjustments, what not to copy, audit checklist.
 - `references/apple-DESIGN-source.md` — the full Apple DESIGN.md this condenses (MIT, verbatim, for exact component specs).
 - `references/css-recipes.md` — every pattern with markup and expected numbers.
