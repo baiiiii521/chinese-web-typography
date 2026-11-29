@@ -8,9 +8,11 @@
   /* Font stacks: put a mixed-setting CJK family first.
      Source Han / Noto CJK already size their Latin glyphs for Hanzi,
      so mixing looks even without per-script hacks. */
-  --cjk-sans: "SF Pro SC", "SF Pro Display", "PingFang SC", "Hiragino Sans GB",
-              "Source Han Sans SC", "Noto Sans CJK SC", "Microsoft YaHei",
-              system-ui, -apple-system, sans-serif;
+  /* system-ui first: macOS Chrome resolves it to SF for Latin and falls back to
+     PingFang for Hanzi — measured 333.86px vs 352.81px for the PingFang stack. */
+  --cjk-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro SC",
+              "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC",
+              "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
   --cjk-serif: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC",
                "SimSun", Georgia, serif;
   --cjk-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;

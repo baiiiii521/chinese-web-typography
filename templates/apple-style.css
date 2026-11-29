@@ -25,8 +25,9 @@
   --ap-muted-on-dark: #cccccc;
 
   /* Type */
-  --ap-font: "SF Pro Display", "SF Pro SC", "PingFang SC", "Source Han Sans SC",
-             "Noto Sans CJK SC", -apple-system, system-ui, "Microsoft YaHei", sans-serif;
+  --ap-font: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Display",
+             "SF Pro SC", "PingFang SC", "Source Han Sans SC",
+             "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
 
   /* Space / radius */
   --ap-s-xxs: 4px;

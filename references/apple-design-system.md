@@ -104,11 +104,14 @@ This is where a literal copy of the Latin system breaks. Five adjustments:
    1–2 line heads; go to 1.15+ only for 3+ lines, where the tight leading starts to crowd.
    Subheads run **19px / 26px = 1.37**. For long-form paragraphs use 1.7–1.75 — Apple's
    1.47 is tuned for one-line marketing copy, not for reading.
-3. **Font stack swaps, not shrinks.** `SF Pro Display/Text` → `SF Pro SC` (Apple's own
-   CN webfont, not redistributable) → `PingFang SC` → `Source Han Sans SC / Noto Sans CJK SC`
-   → `Microsoft YaHei`. Off-Apple platforms, **Inter** is the closest open substitute
-   (OFL); tighten its display tracking by about `-0.01em` and drop body line-height by
-   0.03 to compensate for its taller x-height *(source's suggestion, not verified here)*.
+3. **Font stack swaps, not shrinks.** Start with `system-ui` — measured on macOS
+   Chrome it resolves Latin to SF and falls back to PingFang for Hanzi (333.86 px vs
+   352.81 px for the same string), which is exactly the pairing apple.com.cn lands on.
+   Then `"SF Pro SC"` (Apple's own CN webfont, not redistributable) → `PingFang SC` →
+   `Source Han Sans SC / Noto Sans CJK SC` → `Microsoft YaHei`. Off-Apple platforms,
+   **Inter** is the closest open substitute (OFL); tighten its display tracking by about
+   `-0.01em` and drop body line-height by 0.03 to compensate for its taller x-height
+   *(source's suggestion, not verified here)*.
 4. **17px body still works** for Chinese — but only with 1.7+ leading. At 15–16px, Chinese
    body needs 1.8. Never go below 14px for Chinese body copy.
 5. **Buttons do not need extra padding for Chinese.** Measured on apple.com.cn: `11px 21px`,
