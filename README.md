@@ -69,6 +69,7 @@ templates/apple-style.css        Apple 网页 token 层 + 组件（含 :lang(zh)
 templates/apple-landing.html     Apple 风格中文落地页参考实现
 templates/demo.html              排版探针页
 references/apple-design-system.md Apple token 表、中文落地五处修正、不可复制清单
+references/apple-DESIGN-source.md  Apple DESIGN.md 原文（MIT，逐字存档）
 references/css-recipes.md        每个排版模式的代码与实测数字
 references/copy-rules.md         中文文案排版规则、例外、禁则与孤行
 references/apple-case-notes.md   少数派 Apple 排版拆解笔记

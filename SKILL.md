@@ -141,6 +141,7 @@ Exceptions that must NOT be spaced: percentages and degrees (`15%`, `90°`), lex
 - `templates/apple-style.css` — Apple web token layer (colour, type ramp, nav, tiles, pill CTAs, cards, footer) with `:lang(zh)` overrides.
 - `templates/apple-landing.html` — reference landing page built on it; verified at 1440 and 390 px.
 - `references/apple-design-system.md` — token tables, the five Chinese adjustments, what not to copy, audit checklist.
+- `references/apple-DESIGN-source.md` — the full Apple DESIGN.md this condenses (MIT, verbatim, for exact component specs).
 - `references/css-recipes.md` — every pattern with markup and expected numbers.
 - `references/copy-rules.md` — the full 文案 rules, exceptions, and 禁则/孤行 handling.
 - `references/apple-case-notes.md` — what Apple actually does, from the 少数派 teardown.
